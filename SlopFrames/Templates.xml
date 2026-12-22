@@ -1,0 +1,16 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+  <!-- Added to the group headers' cell templates (Groups.lua): a pet button
+       inside every party and raid cell, for the per-owner pet placement. Its
+       unit is the cell's plus "pet" (SecureButton_GetUnit, SecureTemplates.lua),
+       so it follows the cell's unit in combat. -->
+  <Button name="SlopFramesOwnerPetTemplate" virtual="true">
+    <Frames>
+      <Button name="$parentPet" parentKey="ownerPet" inherits="SecureUnitButtonTemplate, PingableUnitFrameTemplate">
+        <Attributes>
+          <Attribute name="unitsuffix" type="string" value="pet"/>
+          <Attribute name="useparent-unit" type="boolean" value="true"/>
+        </Attributes>
+      </Button>
+    </Frames>
+  </Button>
+</Ui>

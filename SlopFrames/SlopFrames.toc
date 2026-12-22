@@ -1,0 +1,24 @@
+## Interface: 16001
+## Title: SlopFrames
+## Notes: Unit frames for you, your target, your focus, your pet, your party and your raid, plus nameplates.
+## Author: Riece
+## Version: 0.1.0
+## SavedVariables: SlopFramesDB
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.xml
+Libs\LibSharedMedia-3.0\lib.xml
+Libs\AceGUI-3.0\AceGUI-3.0.xml
+Libs\AceConfig-3.0\AceConfig-3.0.xml
+Libs\oUF\oUF.xml
+Templates.xml
+Indicators.lua
+SlopFrames.lua
+Groups.lua
+Plates.lua
+Texts.lua
+HitText.lua
+BgEnemies.lua
+FlagCarriers.lua
+Share.lua
+Options.lua

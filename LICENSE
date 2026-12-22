@@ -1,0 +1,24 @@
+SlopFrames is licensed under the WTFPL, below, except for four parts that keep
+their own licences:
+
+- SlopFrames/Libs/: Ace3, see SlopFrames/Libs/Ace3-LICENSE.txt.
+- SlopFrames/Libs/LibSharedMedia-3.0/: LibSharedMedia-3.0 under the LGPL v2.1,
+  see SlopFrames/Libs/LibSharedMedia-3.0/LICENSE.txt.
+- SlopFrames/Libs/oUF/: oUF under the MIT licence, see
+  SlopFrames/Libs/oUF/LICENSE.txt.
+- SlopFrames/Media/glowv.tga: from Grid2, under the zlib licence, see
+  SlopFrames/Media/Grid2-LICENSE.txt.
+
+            DO WHAT THE FUCK YOU WANT TO PUBLIC LICENSE
+                    Version 2, December 2004
+
+ Copyright (C) 2004 Sam Hocevar <sam@hocevar.net>
+
+ Everyone is permitted to copy and distribute verbatim or modified
+ copies of this license document, and changing it is allowed as long
+ as the name is changed.
+
+            DO WHAT THE FUCK YOU WANT TO PUBLIC LICENSE
+   TERMS AND CONDITIONS FOR COPYING, DISTRIBUTION AND MODIFICATION
+
+  0. You just DO WHAT THE FUCK YOU WANT TO.
