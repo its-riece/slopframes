@@ -16,6 +16,15 @@ local _, ns = ...
 local oUF = ns.oUF
 local LSM = LibStub("LibSharedMedia-3.0")
 
+-- The addon's own fonts, listed for every addon that reads LibSharedMedia.
+-- Register keeps the first file given a name, so a copy another addon
+-- registered first stays in use. The mask names the locales the fonts have
+-- glyphs for.
+local FONTS = "Interface\\AddOns\\SlopFrames\\Media\\FiraSansCondensed-"
+local FONT_LOCALES = LSM.LOCALE_BIT_western + LSM.LOCALE_BIT_ruRU
+LSM:Register("font", "Fira Sans Condensed Medium", FONTS .. "Medium.ttf", FONT_LOCALES)
+LSM:Register("font", "Fira Sans Condensed Regular", FONTS .. "Regular.ttf", FONT_LOCALES)
+
 -- Spawn order.
 local UNITS = { "player", "target", "targettarget", "focus", "focustarget", "pet" }
 ns.UNITS = UNITS

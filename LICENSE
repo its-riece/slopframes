@@ -1,4 +1,4 @@
-SlopFrames is licensed under the WTFPL, below, except for four parts that keep
+SlopFrames is licensed under the WTFPL, below, except for five parts that keep
 their own licences:
 
 - SlopFrames/Libs/: Ace3, see SlopFrames/Libs/Ace3-LICENSE.txt.
@@ -8,6 +8,9 @@ their own licences:
   SlopFrames/Libs/oUF/LICENSE.txt.
 - SlopFrames/Media/glowv.tga: from Grid2, under the zlib licence, see
   SlopFrames/Media/Grid2-LICENSE.txt.
+- SlopFrames/Media/FiraSansCondensed-Medium.ttf and
+  SlopFrames/Media/FiraSansCondensed-Regular.ttf: Fira Sans Condensed, under the
+  SIL Open Font License 1.1, see SlopFrames/Media/Fira-LICENSE.txt.
 
             DO WHAT THE FUCK YOU WANT TO PUBLIC LICENSE
                     Version 2, December 2004
