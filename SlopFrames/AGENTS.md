@@ -211,9 +211,11 @@ group a metatable onto `GROUP_DEFAULTS`, so any key may be left out. A group is
   each with a `State(unit)` that returns whether it shows (never a secret) and a value for an
   optional `Draw(icon, value, config)`: combat (players only, `UnitIsPlayer` and `UnitAffectingCombat`,
   neither secret), resting (unit `"player"` and `IsResting`), leader (as oUF's leader element; a
-  secret answer counts as not leader), tank (`UnitGroupRolesAssignedEnum` is `Enum.LFGRole.Tank`, as
+  secret answer counts as not leader), tank (`IsTank`: either of the game's two marks. The group role, `UnitGroupRolesAssignedEnum` is `Enum.LFGRole.Tank`, as
   oUF's group role element; `SecretWhenUnitIdentityRestricted`, and a secret role counts as not
-  tank), ready check, resurrection, PvP, the raid marker and quest. Ready check (`ready`, `Ready`) draws the raid
+  tank. Or the raid's Main Tank assignment, `GetPartyAssignment("MAINTANK", unit)`, which isn't in
+  the API documentation, so a secret answer counts as not a Main Tank. Both draw the same
+  picture), ready check, resurrection, PvP, the raid marker and quest. Ready check (`ready`, `Ready`) draws the raid
   frames' mark for `GetReadyCheckStatus(unit)` ("ready", "notready", "waiting"; nil outside a
   check; not in the API documentation, so a secret answer shows nothing; `READY` lists the
   atlases, Mainline ReadyCheck.lua). The game drops the answers when the
@@ -280,7 +282,7 @@ and keeps them: the origin, on `textLayer` 2 levels up (over the texts), the box
 texture, a slot and a shadow; groups past the list hide. The `SlopIndicators` element (`Update`)
 reads the state of every icon some group on the frame shows (`element.used`, set by
 `LayoutIndicators`) once, and sets each group's icons, slot values and box. Its events:
-`UNIT_FLAGS` (combat), `UNIT_FACTION` (PvP), `PLAYER_UPDATE_RESTING`, `PARTY_LEADER_CHANGED`, `GROUP_ROSTER_UPDATE` (other members' roles too),
+`UNIT_FLAGS` (combat), `UNIT_FACTION` (PvP), `PLAYER_UPDATE_RESTING`, `PARTY_LEADER_CHANGED`, `GROUP_ROSTER_UPDATE` (other members' roles and Main Tank assignments too),
 `PLAYER_ROLES_ASSIGNED` (your role) and `RAID_TARGET_UPDATE`; oUF's polled frames (target of target) update it on each poll. Quest progress
 fires no event for the unit, and the player's `UNIT_QUEST_LOG_CHANGED` wouldn't reach an element
 registered for its own unit, so `questLog` (a plain frame) updates every frame with a quest icon on

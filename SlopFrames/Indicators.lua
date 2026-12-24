@@ -86,12 +86,20 @@ local function IsLeader(unit)
   return not issecretvalue(isLeader) and isLeader
 end
 
--- The unit's group role. UnitGroupRolesAssignedEnum is secret while unit
--- identity is restricted; a secret role counts as not tank (as oUF's group
--- role element).
+-- The game marks a tank two ways, and either counts: the group role and the
+-- raid's Main Tank assignment. UnitGroupRolesAssignedEnum is secret while
+-- unit identity is restricted, and GetPartyAssignment isn't in the API
+-- documentation; a secret answer from either counts as not that mark.
 local function IsTank(unit)
   local role = UnitGroupRolesAssignedEnum(unit)
-  return not issecretvalue(role) and role == Enum.LFGRole.Tank
+  if not issecretvalue(role) and role == Enum.LFGRole.Tank then
+    return true
+  end
+  local isMainTank = GetPartyAssignment("MAINTANK", unit)
+  if issecretvalue(isMainTank) then
+    return false
+  end
+  return isMainTank and true or false
 end
 
 -- The unit's answer to a ready check: GetReadyCheckStatus gives "ready",
@@ -540,8 +548,8 @@ local function Enable(self)
   self:RegisterEvent("PLAYER_UPDATE_RESTING", Path, true)
   self:RegisterEvent("PARTY_LEADER_CHANGED", Path, true)
   self:RegisterEvent("GROUP_ROSTER_UPDATE", Path, true)
-  -- Your own role changes (oUF's group role element); other members' come
-  -- with GROUP_ROSTER_UPDATE.
+  -- Your own role changes (oUF's group role element); other members' and
+  -- Main Tank assignments come with GROUP_ROSTER_UPDATE.
   self:RegisterEvent("PLAYER_ROLES_ASSIGNED", Path, true)
   self:RegisterEvent("RAID_TARGET_UPDATE", Path, true)
   return true
