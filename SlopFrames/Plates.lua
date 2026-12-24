@@ -163,8 +163,6 @@ end
 -- restricted, so its answer goes to SetAlphaFromBoolean; a unit with no
 -- target gives false or nothing (RequiresComparableUnitTokens returns
 -- nothing on failure), and neither is secret. IsInGroup isn't secret.
--- borderWatch reads it every frame: the plate's UNIT_TARGET isn't relied on
--- to say a mob turned to someone else.
 local function UpdateAggro(self)
   local unit = plates[self]
   if not unit then return end
@@ -247,6 +245,7 @@ local function OnUnitChanged(self, _, unit)
   SetClickArea(self)
   UpdateTarget(self, C_NamePlate.GetNamePlateForUnit("target"))
   UpdatePvP(self, OwnFlagged())
+  UpdateAggro(self)
   CheckOutOfCombat(self)
 end
 
@@ -277,6 +276,8 @@ function ns.StylePlate(self, unit)
   self:RegisterEvent("UNIT_FACTION", OnUnitChanged)
   self:RegisterEvent("UNIT_FLAGS", OnUnitChanged)
   self:RegisterEvent("UNIT_THREAT_LIST_UPDATE", CheckOutOfCombat)
+  self:RegisterEvent("UNIT_TARGET", UpdateAggro)
+  self:RegisterEvent("GROUP_ROSTER_UPDATE", UpdateAggro, true)
   plates[self] = false
 end
 
@@ -351,16 +352,14 @@ local function OnRemoved(self)
   self.plateLevel = nil
 end
 
--- Every plate showing a unit follows its plate's level (FollowLevel) and
--- reads its unit's target (UpdateAggro); those showing their bars, and so
--- their borders, are measured too (LayoutBorders).
+-- Every plate showing a unit follows its plate's level (FollowLevel); those
+-- showing their bars, and so their borders, are measured too (LayoutBorders).
 local borderWatch = CreateFrame("Frame")
 borderWatch:SetScript("OnUpdate", function()
   local targetPlate = C_NamePlate.GetNamePlateForUnit("target")
   for self, unit in pairs(plates) do
     if unit then
       FollowLevel(self, targetPlate)
-      UpdateAggro(self)
       if self.showsRing then
         LayoutBorders(self)
       end
@@ -436,6 +435,7 @@ function ns.ApplyPlates()
     if unit then
       LayoutPlate(self, unit)
       SetClickArea(self)
+      UpdateAggro(self)
     end
   end
   UpdateAllTargets()
