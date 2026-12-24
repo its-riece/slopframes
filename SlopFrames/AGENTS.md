@@ -661,8 +661,9 @@ combat ends; plates already showing at spawn are added straight away.
 
 A column of up to 15 rows, one per enemy player, shown in a battleground (`GetInstanceInfo`'s
 kind `"pvp"`) while the enemy team has 1 to 15 players; more is a 40 player battleground and
-shows nothing. A row is a class-coloured health bar with the enemy's name, and a click targets
-that enemy. The rows aren't oUF frames: an enemy has no unit token of its own.
+shows nothing. A row is a class-coloured health bar with the enemy's name; a click targets
+that enemy and a right click sets the focus to them. The rows aren't oUF frames: an enemy has
+no unit token of its own.
 
 The file stands alone. Nothing else calls into it, and removing its `.toc` line removes the
 feature. It reads the style through the settings chain, uses `ns.CreatePart`, `ns.RoundParts`,
@@ -691,9 +692,14 @@ of the screen. Import and export leave `bgEnemies` out, and an import doesn't ch
   Teammates' targets (`raid<n>target`) send no health events, so a 1 second ticker reads those
   that match an enemy and are `UnitIsVisible`. An enemy no token shows keeps its last health and
   draws `UNSEEN` (0.45) as bright.
-- Rows are `SecureActionButtonTemplate` buttons with `type` "macro" and `macrotext`
-  `/targetexact <scoreboard name>`, registered for both click halves
-  (`SecureActionButton_OnClick` runs the action on one of them by `ActionButtonUseKeyDown`).
+- Rows are `SecureActionButtonTemplate` buttons with `type` "macro", registered for both
+  click halves (`SecureActionButton_OnClick` runs the action on one of them by
+  `ActionButtonUseKeyDown`). A right click runs `macrotext2`, `/focus <scoreboard name>`;
+  every other button falls back to `macrotext`, `/targetexact <scoreboard name>`
+  (`SecureButton_GetModifiedAttribute`, SecureTemplates.lua, tries the name with the
+  button's number before the name alone). `/focus` passes the name to `FocusUnit`, which
+  takes a name (TargetScriptDocumentation.lua) but, unlike `TargetUnit`, has no exact-match
+  argument.
   Which enemy a row shows, its size and the list's shown state change out of combat only
   (`Refresh`, `Apply`); in combat they wait for `PLAYER_REGEN_ENABLED`, and health and colour keep
   updating on the rows as they are.
@@ -710,7 +716,9 @@ game gives the carriers the arena unit tokens `arena1` and `arena2` (Blizzard_De
 `UpdatePlayer`: "these are really flag carriers, not arena opponents"). Each frame is an oUF frame
 in the SlopFrames style, spawned as a single frame (`oUF:Spawn`, named `oUF_SlopFramesArena<n>`),
 so it has a single frame's parts: heals, shields and the overheal glow, the dispel border and
-gradient, target on left click, the menu on right click, the tooltip. They aren't in `ns.UNITS`,
+gradient, target on left click, the tooltip. A right click sets the focus to the carrier: `Create`
+sets `*type2` to "focus" (`SECURE_ACTIONS.focus`, SecureTemplates.lua, calls `FocusUnit` with the
+frame's unit) over oUF's "togglemenu". They aren't in `ns.UNITS`,
 `ns.frames` or `ns.settings`: no page per frame, no attaching, no unlock overlay of their own, and
 `ns.Apply` doesn't reach them.
 

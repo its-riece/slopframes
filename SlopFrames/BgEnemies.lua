@@ -1,5 +1,5 @@
 -- SlopFrames: a row per enemy player in 10 and 15 player battlegrounds, to
--- click to target, with a health bar.
+-- click to target or right click to focus, with a health bar.
 --
 -- This file stands alone: nothing else in the addon calls it, and removing
 -- its line from the .toc removes the feature. It reads the shared style and
@@ -8,7 +8,7 @@
 --
 -- An enemy has no unit token of its own. The team comes from the scoreboard
 -- (C_PvP.GetScoreInfo: name, faction and classToken are NeverSecret). A row
--- targets its enemy by name. Health comes from whichever unit tokens show
+-- targets and focuses its enemy by name. Health comes from whichever unit tokens show
 -- that enemy at the moment (your target, focus, nameplates, teammates'
 -- targets), matched by name: UnitName is SecretWhenUnitNameIdentityRestricted,
 -- which exempts players in PvP. Health values go into the StatusBar as they
@@ -210,10 +210,12 @@ local function Refresh()
       count = index
       enemy.row = row
       row:SetAttribute("macrotext", not preview and "/targetexact " .. enemy.name or nil)
+      row:SetAttribute("macrotext2", not preview and "/focus " .. enemy.name or nil)
       row.name:SetText(settings.showSurnames and enemy.name or FirstName(enemy.name))
       Paint(enemy)
     else
       row:SetAttribute("macrotext", nil)
+      row:SetAttribute("macrotext2", nil)
     end
     row:SetShown(enemy ~= nil)
   end
@@ -237,6 +239,9 @@ local function CreateRow(index)
   -- press with ActionButtonUseKeyDown on and on the release with it off, so
   -- the row takes both.
   row:RegisterForClicks("AnyUp", "AnyDown")
+  -- A macro for every mouse button. The right button runs macrotext2, the
+  -- focus; the others fall back to macrotext, the target
+  -- (SecureButton_GetModifiedAttribute, SecureTemplates.lua).
   row:SetAttribute("type", "macro")
   row.backdrop = row:CreateTexture(nil, "BACKGROUND")
   local health = ns.CreatePart("StatusBar", row)

@@ -307,6 +307,8 @@ local function Create()
     frame:SetAttribute("oUF-enableArenaPrep", false)
     -- oUF's unit watch.
     frame:Disable()
+    -- Right click sets the focus to the carrier, in place of oUF's unit menu.
+    frame:SetAttribute("*type2", "focus")
     frame.carrierSide = sides[index]
     frame:HookScript("OnAttributeChanged", Guard(OnAttributeChanged))
     driver:SetFrameRef(frame.carrierSide, frame)
