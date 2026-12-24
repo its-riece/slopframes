@@ -602,8 +602,9 @@ target ring, in the global `aggroBorderColor`. `UpdateAggro` shows it on an `ene
 in the fight is on you), with alpha from `UnitIsUnit(unit .. "target", "player")`:
 a secret answer (`SecretWhenUnitComparisonRestricted`) goes to `SetAlphaFromBoolean`, a plain one
 sets the alpha, and a unit with no target gives false or nothing. So the border is the aggro
-colour while the NPC's target is you, on your target's plate too. It runs on add, on a type
-change, on apply, on the plate's `UNIT_TARGET` and on `GROUP_ROSTER_UPDATE`. Threat isn't read: `UnitThreatSituation` with a
+colour while the NPC's target is you, on your target's plate too. It runs on add and, from
+`borderWatch`, every frame for every plate showing a unit: the plate's `UNIT_TARGET` isn't relied on to say
+the mob turned to someone else. Threat isn't read: `UnitThreatSituation` with a
 mob is `SecretWhenUnitThreatStateRestricted`, and no call takes a secret status and picks a colour.
 
 Out of combat: a plate's health `PostUpdateColor` is `PlateColor`, which runs `ns.FeignColor` and
