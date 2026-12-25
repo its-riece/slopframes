@@ -8,9 +8,10 @@ their own licences:
   SlopFrames/Libs/oUF/LICENSE.txt.
 - SlopFrames/Media/glowv.tga: from Grid2, under the zlib licence, see
   SlopFrames/Media/Grid2-LICENSE.txt.
-- SlopFrames/Media/FiraSansCondensed-Medium.ttf and
-  SlopFrames/Media/FiraSansCondensed-Regular.ttf: Fira Sans Condensed, under the
-  SIL Open Font License 1.1, see SlopFrames/Media/Fira-LICENSE.txt.
+- SlopFrames/Media/FiraSansCondensed-Medium.ttf,
+  SlopFrames/Media/FiraSansCondensed-Regular.ttf and
+  SlopFrames/Media/FiraSans-Regular.ttf: Fira Sans Condensed and Fira Sans, under
+  the SIL Open Font License 1.1, see SlopFrames/Media/Fira-LICENSE.txt.
 - SlopFrames/Media/Statusbar_Clean.blp: from WeakAuras, under the GPL v2, see
   SlopFrames/Media/WeakAuras-LICENSE.txt.
 
