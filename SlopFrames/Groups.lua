@@ -177,7 +177,9 @@ oUF:AddElement("SlopThreat", UpdateThreat, EnableThreat, DisableThreat)
 -- auras are secret, so an aura container picks the debuffs and the game
 -- colours the ring: a slot's button holds the four edges, registered as
 -- dispel type textures. PreserveAsset keeps the white texture and tints it
--- Blizzard's colour for the type.
+-- Blizzard's colour for the type, and a type in DISPEL_COLORS gets that
+-- colour instead (Blizzard_CustomAuraButton.lua,
+-- ApplyCustomDispelTypeTextureColor).
 --
 -- Which type shows when a unit has several can't be chosen in Lua either,
 -- and a slot's sort methods know nothing of types. So each type has a slot
@@ -185,12 +187,39 @@ oUF:AddElement("SlopThreat", UpdateThreat, EnableThreat, DisableThreat)
 -- holding a debuff is the one seen. Lowest first.
 local DISPEL_FILTER = "HARMFUL"
 local DISPEL_ORDER = { "Curse", "Poison", "Disease", "Magic" }
-local DISPEL_TEXTURE = { style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset }
--- White, opaque along its top edge and clear along its bottom, easing out
--- of the one and into the other (1 - smoothstep).
-local FADE = "Interface\\AddOns\\SlopFrames\\Media\\fade"
--- The gradient is that file cut into this many slices.
+-- Blizzard's Disease brown (0.6, 0.4, 0) is hard to tell from a druid's
+-- health bar and from the threat ring's orange.
+local DISPEL_COLORS = { Disease = CreateColor(0.45, 0.15, 0) }
+local DISPEL_TEXTURE = {
+  style = Enum.CustomAuraButtonDispelTypeTextureStyle.PreserveAsset,
+  customDispelColorMap = DISPEL_COLORS,
+}
+-- The gradient is drawn in stripes, and each stripe stacks the types in one
+-- of these orders, lowest first, taken in turn across the bar. Every type
+-- the unit has draws in every stripe, and a stripe's order says which is in
+-- front: that one is the stripe's colour where the fade is strong, and the
+-- ones behind show through as it thins. So one type fills every stripe, and
+-- several share them: every type is in front in one order, and of any two
+-- types each is in front of the other in two.
+local STRIPE_ORDERS = {
+  DISPEL_ORDER,
+  { "Poison", "Curse", "Magic", "Disease" },
+  { "Magic", "Disease", "Poison", "Curse" },
+  { "Disease", "Magic", "Curse", "Poison" },
+}
+-- A stripe's width, rounded to whole pixels when laid out.
+local STRIPE = 7
+-- White, four pixels wide: four fades stacked top to bottom, each opaque
+-- along its top edge and clear along its bottom, easing out of the one and
+-- into the other (1 - smoothstep), the nth in the nth column only. Repeated
+-- across, the nth fade is every fourth stripe.
+local STRIPES = "Interface\\AddOns\\SlopFrames\\Media\\stripes"
+-- Each fade is cut into this many slices.
 local FADE_SLICES = 8
+-- How often the file repeats across a slice. A slice has to cover the
+-- widest bar (600) plus the tallest gradient (64), and rounding can take a
+-- pixel off a stripe.
+local STRIPE_REPEATS = 28
 
 -- A button can only be set up in initializeFrame: the game locks it right
 -- after (Blizzard_AuraContainerFrameProviders.lua, CreateFrame). So its
@@ -199,20 +228,35 @@ local FADE_SLICES = 8
 -- off: placeholder auras would light every frame. Takes the frame levels
 -- from `level` to `level` + 3.
 --
--- The gradient is on the same buttons, under the edges: the game tints a
--- dispel type texture with SetVertexColor (AuraUtil.SetAuraBorderColor),
--- which would replace a SetGradient, so the fade is in the texture file.
--- Each button shows the file as FADE_SLICES textures, top to bottom, which
--- follow guide.fade's pieces: LayoutDispelFade sizes those, and stretching
--- the upper slices or the lower ones moves where the gradient is at half
--- strength. A type's gradient lets the lower types' show through, unlike
--- its edges.
+-- The gradient is on the same buttons: the game tints a dispel type texture
+-- with SetVertexColor (AuraUtil.SetAuraBorderColor), which would replace a
+-- SetGradient, so the fade is in the texture file. A dispel type texture
+-- can sit on any frame under its button (Blizzard_AuraContainerUtil.lua,
+-- ValidateInboundScriptObjectInternal), so a button has a frame per stripe
+-- order, at the level that order gives its type, showing that order's
+-- stripes of the file as FADE_SLICES textures, top to bottom. Every order's
+-- textures have the same place and the same span of the file across, so
+-- with NEAREST each pixel is opaque in exactly one of them: one type's four
+-- sets of stripes add up to a plain gradient. The textures follow
+-- guide.fade's pieces, which LayoutDispelFade places: stretching the upper
+-- slices or the lower ones moves where the gradient is at half strength.
+-- The slices reach past the bar, so a frame between the button and the
+-- stripes cuts them to guide.window.
+--
+-- The stripes slant at 45 degrees: a slice's bottom corners sit left of its
+-- top ones by the slice's height (SetVertexOffset), and each slice starts
+-- where the one above ended. That is a call on the button's own textures,
+-- which the lock refuses while auras are secret, so guide.slices keeps
+-- them, by slice, for LayoutDispelFade to move when it may.
 local function CreateDispel(self, level)
   local guide = CreateRing(self, level)
-  guide.fade = {}
+  guide.fade, guide.slices = {}, {}
   for slice = 1, FADE_SLICES do
     guide.fade[slice] = guide:CreateTexture(nil, "BORDER")
+    guide.slices[slice] = {}
   end
+  guide.window = guide:CreateTexture(nil, "BORDER")
+  guide.insetLeft, guide.insetRight, guide.insetTop = 0, 0, 0
   local container = CreateFrame("AuraContainer", nil, self, "CustomAuraContainerTemplate")
   container.guide = guide
   container:SetSize(1, 1)
@@ -234,13 +278,32 @@ local function CreateDispel(self, level)
           texture:SetRoundLayoutToNearestPixel(true)
           button:AddDispelTypeTexture(texture, DISPEL_TEXTURE)
         end
-        for slice, piece in ipairs(guide.fade) do
-          local texture = button:CreateTexture(nil, "BORDER", nil, -1)
-          texture:SetTexture(FADE)
-          texture:SetTexCoord(0, 1, (slice - 1) / FADE_SLICES, slice / FADE_SLICES)
-          texture:SetAllPoints(piece)
-          texture:SetRoundLayoutToNearestPixel(true)
-          button:AddDispelTypeTexture(texture, DISPEL_TEXTURE)
+        local window = CreateFrame("Frame", nil, button)
+        window:SetAllPoints(guide.window)
+        window:SetClipsChildren(true)
+        for column, order in ipairs(STRIPE_ORDERS) do
+          local stripes = CreateFrame("Frame", nil, window)
+          stripes:SetAllPoints()
+          for place, name in ipairs(order) do
+            if name == kind then
+              stripes:SetFrameLevel(guide:GetFrameLevel() + place - 1)
+            end
+          end
+          for slice, piece in ipairs(guide.fade) do
+            local texture = stripes:CreateTexture(nil, "BORDER")
+            texture:SetTexture(STRIPES, "REPEAT", "CLAMP", "NEAREST")
+            texture:SetTexCoord(0, STRIPE_REPEATS,
+              (column - 1 + (slice - 1) / FADE_SLICES) / #STRIPE_ORDERS,
+              (column - 1 + slice / FADE_SLICES) / #STRIPE_ORDERS)
+            texture:SetAllPoints(piece)
+            texture:SetRoundLayoutToNearestPixel(true)
+            -- LayoutDispelFade works in whole pixels, and snapping would
+            -- move the slanted corners back.
+            texture:SetSnapToPixelGrid(false)
+            texture:SetTexelSnappingBias(0)
+            button:AddDispelTypeTexture(texture, DISPEL_TEXTURE)
+            table.insert(guide.slices[slice], texture)
+          end
         end
       end,
     })
@@ -250,26 +313,99 @@ end
 ns.CreateDispel = CreateDispel
 
 -- The dispel gradient's place: the top of the health bar, dispelGradientHeight
--- tall or the bar's height if that's less. The file is at half strength
--- half way down; raising a slice's place in the file (0 to 1) to a power
--- gives its place in the gradient, and the power is the one that puts the
--- file's middle dispelGradientMidpoint of the way down. The game shows the
+-- tall or the bar's height if that's less. A fade is at half strength half
+-- way down; raising a slice's place in it (0 to 1) to a power gives its
+-- place in the gradient, and the power is the one that puts the fade's
+-- middle dispelGradientMidpoint of the way down. The game shows the
 -- textures, so switched off, or on a dead unit (the health bar's PostUpdate
 -- lays it out again when that changes), the pieces have no height and
 -- nothing draws.
-local function LayoutDispelFade(self)
+--
+-- A slice's slant is its height, so the two go together as the gradient's
+-- shape: how far below the bar's top each slice ends, in whole pixels, from
+-- 0 for the top of the first. guide.shape is the shape the textures slant
+-- for. A new shape while auras are secret has to wait: the frame keeps the
+-- one it has and goes in slantWaiting. A frame with none yet shows the new
+-- one with upright stripes. Dead and switched off aren't part of the shape,
+-- so a unit that comes back to life in a fight gets its slant back.
+--
+-- With the slant, the middle of a pixel would fall exactly on the line
+-- between two stripes, where NEAREST can pick either. So every corner also
+-- moves left half a pixel, which puts the line between pixels.
+--
+-- left, right and top are how far the gradient stays inside the bar's
+-- edges, kept for the calls without them. A single frame's dispel ring lies
+-- over the bar's edge, and the stripes of one type are at the frame level
+-- of another type's ring, so there the gradient stays inside the ring.
+local slantWaiting = {}
+local newShape = {}
+
+local function LayoutDispelFade(self, left, right, top)
   local settings, health = self.settings, self.Health
-  local height = settings.dispelGradient and not self.dead and math.min(settings.dispelGradientHeight, health:GetHeight()) or 0
+  local guide = self.SlopDispel.guide
+  if left then
+    guide.insetLeft, guide.insetRight, guide.insetTop = left, right, top
+  end
+  local scale = health:GetEffectiveScale()
+  local height = math.min(settings.dispelGradientHeight, health:GetHeight())
   local power = math.log(settings.dispelGradientMidpoint) / math.log(0.5)
-  local above = health
-  for slice, piece in ipairs(self.SlopDispel.guide.fade) do
+  local shape = guide.shape
+  local same = shape ~= nil
+  newShape.half = PixelUtil.GetPixelToUIUnitFactor() / scale / 2
+  for slice = 0, FADE_SLICES do
+    newShape[slice] = PixelUtil.GetNearestPixelSize(height * (slice / FADE_SLICES) ^ power, scale)
+    same = same and shape[slice] == newShape[slice]
+  end
+  same = same and shape.half == newShape.half
+  if not same and not C_Secrets.ShouldAurasBeSecret() then
+    shape = shape or {}
+    guide.shape = shape
+    for key, value in pairs(newShape) do
+      shape[key] = value
+    end
+    for slice, textures in ipairs(guide.slices) do
+      local upper = -shape.half
+      local lower = upper - (shape[slice] - shape[slice - 1])
+      for _, texture in ipairs(textures) do
+        texture:SetVertexOffset(UPPER_LEFT_VERTEX, upper, 0)
+        texture:SetVertexOffset(UPPER_RIGHT_VERTEX, upper, 0)
+        texture:SetVertexOffset(LOWER_LEFT_VERTEX, lower, 0)
+        texture:SetVertexOffset(LOWER_RIGHT_VERTEX, lower, 0)
+      end
+    end
+    same = true
+  end
+  slantWaiting[self] = not same or nil
+
+  -- Without a shape the textures have no slant, and each slice starts at
+  -- the bar's left edge.
+  local slant = shape and 1 or 0
+  shape = shape or newShape
+  local shown = settings.dispelGradient and not self.dead
+  local bottom = shown and shape[FADE_SLICES] or 0
+  local span = PixelUtil.GetNearestPixelSize(STRIPE, scale, 1) * #STRIPE_ORDERS * STRIPE_REPEATS
+  guide.window:ClearAllPoints()
+  guide.window:SetPoint("TOPLEFT", health, "TOPLEFT", guide.insetLeft, -math.min(guide.insetTop, bottom))
+  guide.window:SetPoint("BOTTOMRIGHT", health, "TOPRIGHT", -guide.insetRight, -bottom)
+  for slice, piece in ipairs(guide.fade) do
+    local pieceTop = shown and shape[slice - 1] or 0
+    local pieceLeft = -pieceTop * slant
     piece:ClearAllPoints()
-    piece:SetPoint("TOPLEFT", above, slice == 1 and "TOPLEFT" or "BOTTOMLEFT")
-    piece:SetPoint("BOTTOMRIGHT", health, "TOPRIGHT", 0, -height * (slice / FADE_SLICES) ^ power)
-    above = piece
+    piece:SetPoint("TOPLEFT", health, "TOPLEFT", pieceLeft, -pieceTop)
+    piece:SetPoint("BOTTOMRIGHT", health, "TOPLEFT", pieceLeft + span, shown and -shape[slice] or 0)
   end
 end
 ns.LayoutDispelFade = LayoutDispelFade
+
+-- Fires after a restriction ends, and auras can stay secret under another.
+local slantWatch = CreateFrame("Frame")
+slantWatch:RegisterEvent("ADDON_RESTRICTION_STATE_CHANGED")
+slantWatch:SetScript("OnEvent", function()
+  if C_Secrets.ShouldAurasBeSecret() then return end
+  for frame in pairs(slantWaiting) do
+    LayoutDispelFade(frame)
+  end
+end)
 
 -- The container reads the unit's auras itself, on UNIT_AURA for its token.
 -- oUF updates a frame when someone else takes the token (a new target, a

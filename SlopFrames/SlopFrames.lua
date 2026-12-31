@@ -834,7 +834,10 @@ local function Layout(self)
     ns.LayoutRing(self.SlopThreat, settings.borderSize, nil, true)
     SetElement(self, "SlopThreat", settings.showThreat)
     ns.LayoutRing(self.SlopDispel.guide, settings.borderSize, nil, true)
-    ns.LayoutDispelFade(self)
+    -- The ring covers the health bar's edges that are the frame's: its top,
+    -- the side away from the portrait, and both sides without one.
+    local ring = settings.borderSize
+    ns.LayoutDispelFade(self, (barSide == "LEFT") and ring or 0, (barSide == "RIGHT" or not portrait) and ring or 0, ring)
     SetElement(self, "SlopDispel", settings.showDispel)
   end
   -- Over the backdrop's border, which a name-only plate hides. A plate

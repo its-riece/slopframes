@@ -16,7 +16,7 @@ Load order is the `.toc` order.
 | File | What it does |
 |---|---|
 | `Libs/` | LibStub, CallbackHandler, LibSharedMedia-3.0 (fonts and bar textures, LGPL v2.1), AceGUI-3.0 and AceConfig-3.0 (settings panel), oUF 14.2.0 (MIT). |
-| `Media/` | `glowv.tga`, Grid2's vertical glow (zlib, `Media/Grid2-LICENSE.txt`), for the shield overflow line. `fade.tga`, white, opaque along its top edge and clear along its bottom, easing out of the one and into the other (1 - smoothstep, 8 x 256), for the dispel gradient. `FiraSansCondensed-Medium.ttf`, `FiraSansCondensed-Regular.ttf` and `FiraSans-Regular.ttf` (SIL OFL 1.1, `Media/Fira-LICENSE.txt`), and `Statusbar_Clean.blp`, WeakAuras' bar texture (GPL v2, `Media/WeakAuras-LICENSE.txt`), registered with LibSharedMedia as the fonts "Fira Sans Condensed Medium", "Fira Sans Condensed Regular" and "Fira Sans Regular" and the statusbar "Clean" when SlopFrames.lua loads, so every addon's font and texture lists have them. |
+| `Media/` | `glowv.tga`, Grid2's vertical glow (zlib, `Media/Grid2-LICENSE.txt`), for the shield overflow line. `stripes.tga`, white, 4 x 1024: four fades stacked top to bottom, each opaque along its top edge and clear along its bottom, easing out of the one and into the other (1 - smoothstep), the nth in the nth column only, for the dispel gradient. `FiraSansCondensed-Medium.ttf`, `FiraSansCondensed-Regular.ttf` and `FiraSans-Regular.ttf` (SIL OFL 1.1, `Media/Fira-LICENSE.txt`), and `Statusbar_Clean.blp`, WeakAuras' bar texture (GPL v2, `Media/WeakAuras-LICENSE.txt`), registered with LibSharedMedia as the fonts "Fira Sans Condensed Medium", "Fira Sans Condensed Regular" and "Fira Sans Regular" and the statusbar "Clean" when SlopFrames.lua loads, so every addon's font and texture lists have them. |
 | `Templates.xml` | `SlopFramesOwnerPetTemplate`, the pet button inside every party and raid cell (per-owner pets). |
 | `Indicators.lua` | Indicator groups: the icons (`KINDS`), the group defaults, the `SlopIndicators` oUF element and `ns.LayoutIndicators`. Loads before SlopFrames.lua, whose `FRAME_DEFAULTS` build groups with `ns.Indicators`. |
 | `SlopFrames.lua` | Saved settings (`DEFAULTS`, `FRAME_DEFAULTS`, `LoadSettings`), the oUF style (`Style`, registered as `"SlopFrames"`), `Layout` (applies `frame.settings` to a frame's size, parts and style), `Place` (positions a frame), unlock mode, `ns.Apply` (applies settings, or queues them in combat) and the spawns. Frames are named by oUF's default, `oUF_SlopFrames<Unit>`. |
@@ -147,7 +147,10 @@ are secret (`C_UnitAuras.GetAuraDispelTypeColor` is `RequiresUnitAuraAccess`), s
 it: the container has one aura slot per type (`AddAuraSlot`, one button each) with the filter
 `HARMFUL` and the candidate filter `includeDispelTypes` for that type, and each button's four edge
 textures are registered with `AddDispelTypeTexture` in the `PreserveAsset` style, which shows
-them tinted Blizzard's colour for the type while the slot holds an aura. A slot's sort methods
+them tinted Blizzard's colour for the type while the slot holds an aura. Disease is the
+exception: the options' `customDispelColorMap` (`DISPEL_COLORS`) makes it 0.45 / 0.15 / 0, on
+ring and gradient, because Blizzard's brown (0.6 / 0.4 / 0) is hard to tell from a druid's
+health bar and the threat ring's orange. A slot's sort methods
 can't rank by type, so the order is drawn: every slot's edges lie on the same ring and the
 buttons are one frame level apart in `DISPEL_ORDER` (Curse lowest, Magic highest), so the
 highest slot holding a debuff covers the rest. A button can only be
@@ -167,23 +170,75 @@ have none.
 The dispel gradient is on the same buttons, so it shows exactly when the ring does: the type's
 colour across the top of the health bar, opaque at the top and clear `dispelGradientHeight`
 (default 16; the bar's height if that's less) down, with `dispelGradient` on (the default on
-every single frame and layout). Each button has `FADE_SLICES` (8) more dispel type textures, one sublevel
-under its edges, showing `Media/fade.tga` cut into that many slices, top to bottom. The game tints a
-`PreserveAsset` texture with `SetVertexColor` (AuraUtil.lua `SetAuraBorderColor`), which would
-replace a `SetGradient`, and registering a texture makes its alpha, vertex colour, tex coords
-and shown state secret aspects (Blizzard_CustomAuraButton.lua `AddDispelTypeTexture`), so the
-fade is in the file and the tex coords are set before registering. The slices follow
-`guide.fade`, undrawn textures on the guide that `ns.LayoutDispelFade` (from `LayoutCell` and
-`Layout`) chains down from the health bar's top: slice `i` ends `(i / FADE_SLICES) ^ power` of
-the height down, with `power` = log(`dispelGradientMidpoint`) / log(0.5) (midpoint 0.1 to 0.9,
-default 0.5, which makes the slices equal). The file is at half strength half way down, so the
-gradient is at half strength the midpoint of the way down, and the eased curve stretches
-smoothly on either side of it. The game shows the textures itself, so with `dispelGradient`
-off, or while the unit is dead or a ghost (`frame.dead`; `HealthUpdated` lays the pieces out
-again when it changes), the pieces have no height. The ring still shows on a dead unit. Frame levels +4 to +7 are under the text layer (+8), so texts,
-the cell highlight, indicator groups and other addons' aura rows draw over the gradient. Unlike
-the edges, a gradient is see-through, so on a unit with two types the higher type's gradient
-blends with the lower one's under it.
+every single frame and layout). One type on the unit shows as a plain gradient. Several show as
+stripes `STRIPE` (7, rounded to whole pixels) wide slanting at 45 degrees, shared equally: two
+types get double stripes each, three get one double and two single, four get one each.
+
+Addon code can't read which types the unit has, so the stripes come from fixed places and frame
+levels. `STRIPE_ORDERS` is four orders of the types, lowest first, in which every type is highest
+once and of any two types each is above the other twice; the first is `DISPEL_ORDER`. Stripe `n`
+across the bar uses order `n` mod 4. Every type the unit has draws its fade in every stripe, and
+the stripe's order says which is in front: that type is the stripe's colour where the fade is
+strong, and the types behind show through as it thins, so the stripes are clear at the top of
+the gradient and blend toward its bottom. A dispel
+type texture can be on any frame under its button (Blizzard_AuraContainerUtil.lua
+`ValidateInboundScriptObjectInternal`), so each button has a frame that clips its children
+(`SetClipsChildren`) and, under that, one frame per order at the level the order gives the
+button's type (+4 to +7 again). Each of those frames has `FADE_SLICES` (8) dispel type textures
+showing that order's column of `Media/stripes.tga`: the file is 4 pixels wide and holds four
+fades stacked top to bottom, the nth in the nth column only, loaded with `"REPEAT"` across and
+`"NEAREST"`, so the order's fade is every fourth stripe, and the tex coords pick the fade (v) and
+repeat the file `STRIPE_REPEATS` (28) times (u). Every order's textures have the same place and
+the same u, so each pixel is opaque in exactly one of them and one type's four sets add up to a
+plain gradient; an overlap or a gap would show as a line, because the gradient is see-through.
+The game tints a `PreserveAsset` texture with `SetVertexColor` (AuraUtil.lua
+`SetAuraBorderColor`), which would replace a `SetGradient`, and registering a texture makes its
+alpha, vertex colour, tex coords and shown state secret aspects (Blizzard_CustomAuraButton.lua
+`AddDispelTypeTexture`), so the fade is in the file and the tex coords are set before
+registering.
+
+The slices follow `guide.fade`, undrawn textures on the guide that `ns.LayoutDispelFade` (from
+`LayoutCell` and `Layout`) places from the health bar's top: slice `i` ends
+`(i / FADE_SLICES) ^ power` of the height down, rounded to whole pixels, with `power` =
+log(`dispelGradientMidpoint`) / log(0.5) (midpoint 0.1 to 0.9, default 0.5, which makes the
+slices equal). A fade is at half strength half way down, so the gradient is at half strength the
+midpoint of the way down, and the eased curve stretches smoothly on either side of it.
+
+The stripes in the file are upright. The slant is `SetVertexOffset` on each slice texture: its
+bottom corners sit left of its top ones by the slice's height, and each slice starts as far left
+of the bar as it starts below the bar's top, so the slices' edges make one straight line. Every
+corner also moves left half a pixel: slanted, the middle of a pixel would fall exactly on the
+line between two stripes, where `"NEAREST"` can pick either. The textures have
+`SetSnapToPixelGrid(false)` and `SetTexelSnappingBias(0)`, since everything is already in whole
+pixels and snapping would move the corners back.
+
+`SetVertexOffset` is a call on the button's own textures, and the lock on an aura button refuses
+addon calls while auras are secret (`DenyTaintedAccessWhenAurasAreSecret`; moving the guide's
+pieces is always allowed). So `guide.slices` keeps the textures by slice, and `guide.shape` is
+the shape they slant for: where each slice ends, plus the half pixel. `LayoutDispelFade` works
+out the shape from the settings, the bar's height and the scale. When it differs from
+`guide.shape` and `C_Secrets.ShouldAurasBeSecret()` is false, it moves the corners and stores
+it. When auras are secret, the frame keeps drawing the shape it has and goes in `slantWaiting`,
+and `ADDON_RESTRICTION_STATE_CHANGED` lays those frames out again once auras aren't secret. A
+frame with no shape yet (created while auras are secret) draws the new one with upright stripes
+until then. Dead and `dispelGradient` are not part of the shape: they only take the pieces'
+height away, so a unit that comes back to life in a fight needs no call on the textures.
+
+A slice is `STRIPE_REPEATS` repeats of the file wide, four stripes each: enough for the widest
+bar (600) plus the tallest gradient (64) after rounding. The clipping frame cuts it to
+`guide.window`, an undrawn texture `LayoutDispelFade` places over the gradient. On a cell that
+is the bar's width. On a single
+frame the ring lies over the bar's edges, and one type's stripes are at the frame level of
+another type's ring, so `Layout` passes insets that keep the window inside the ring: the top,
+the side away from the portrait, and both sides without a portrait. The game shows the
+textures itself, so with `dispelGradient` off, or while the unit is dead or a ghost
+(`frame.dead`; `HealthUpdated` lays the pieces out again when it changes), the pieces and the
+window have no height. The ring still shows on a dead unit. Frame levels +4 to +7 are under the
+text layer (+8), so texts, the cell highlight, indicator groups and other addons' aura rows draw
+over the gradient.
+
+The game finds an addon's files when it starts: a `/reload` loads changed Lua, but a file added
+to `Media/` while the game runs draws as nothing until the game is restarted.
 
 ## Elite border
 
